@@ -1,0 +1,856 @@
+<![CDATA[<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeurophysicsLab — Learning Conservation Laws from Motion Data</title>
+  <meta name="description" content="Interactive dashboard for the NeurophysicsLab research platform — visualizing physics-informed neural networks discovering conservation laws from trajectory data." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { inter: ['Inter', 'sans-serif'] },
+          colors: {
+            slate: {
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+              600: '#475569',
+              400: '#94a3b8',
+              300: '#cbd5e1',
+              200: '#e2e8f0',
+            },
+            indigo: { 500: '#6366f1' },
+            violet: { 500: '#8b5cf6' },
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+  <!-- React 18 -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Recharts -->
+  <script src="https://unpkg.com/recharts@2.10.3/umd/Recharts.js"></script>
+
+  <!-- Babel Standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(99, 102, 241, 0.15);
+      border-radius: 16px;
+      transition: all 0.3s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(99, 102, 241, 0.35);
+      box-shadow: 0 8px 32px rgba(99, 102, 241, 0.1);
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .tab-active {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white;
+    }
+    .tab-inactive {
+      color: #94a3b8;
+      background: transparent;
+    }
+    .tab-inactive:hover {
+      color: #e2e8f0;
+      background: rgba(99, 102, 241, 0.1);
+    }
+    .fade-in {
+      animation: fadeIn 0.4s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toggle-switch {
+      position: relative;
+      width: 56px;
+      height: 28px;
+      background: #334155;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .toggle-switch.active {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    }
+    .toggle-switch .toggle-knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      background: white;
+      border-radius: 50%;
+      transition: left 0.3s;
+    }
+    .toggle-switch.active .toggle-knob {
+      left: 31px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-green { background: rgba(34,197,94,0.2); color: #22c55e; }
+    .badge-yellow { background: rgba(234,179,8,0.2); color: #eab308; }
+    .badge-red { background: rgba(239,68,68,0.2); color: #ef4444; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+    .param-label {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .param-value {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const {
+      LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+      ScatterChart, Scatter, ResponsiveContainer, Area, AreaChart,
+      ReferenceLine, ReferenceArea, Cell, ZAxis
+    } = Recharts;
+
+    const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+    // ─────────────────────────────────────────────
+    // MOCK DATA GENERATORS
+    // ─────────────────────────────────────────────
+
+    function generateProjectileData() {
+      const v0 = 25, angle = 55 * Math.PI / 180, g = 9.81;
+      const vx0 = v0 * Math.cos(angle), vy0 = v0 * Math.sin(angle);
+      const tFlight = 2 * vy0 / g;
+      const points = [];
+      for (let i = 0; i <= 60; i++) {
+        const t = (i / 60) * tFlight;
+        const x = vx0 * t;
+        const y = vy0 * t - 0.5 * g * t * t;
+        const vx = vx0;
+        const vy = vy0 - g * t;
+        // Predicted with slight noise
+        const xp = x + (Math.random() - 0.5) * 0.3;
+        const yp = Math.max(0, y + (Math.random() - 0.5) * 0.4);
+        points.push({ t: +t.toFixed(3), x: +x.toFixed(2), y: +y.toFixed(2), xp: +xp.toFixed(2), yp: +yp.toFixed(2), vx, vy });
+      }
+      return points;
+    }
+
+    function generateSpringData() {
+      const k = 4.94, m = 1.0, x0 = 2.0, v0 = 0;
+      const omega = Math.sqrt(k / m);
+      const points = [];
+      for (let i = 0; i <= 80; i++) {
+        const t = i * 0.1;
+        const x = x0 * Math.cos(omega * t);
+        const v = -x0 * omega * Math.sin(omega * t);
+        const xp = x + (Math.random() - 0.5) * 0.08;
+        points.push({ t: +t.toFixed(2), x: +x.toFixed(3), xp: +xp.toFixed(3), v: +v.toFixed(3) });
+      }
+      return points;
+    }
+
+    function generateOrbitData() {
+      const a = 10, e = 0.5, GM = 400;
+      const points = [];
+      for (let i = 0; i <= 80; i++) {
+        const theta = (i / 80) * 2 * Math.PI;
+        const r = a * (1 - e * e) / (1 + e * Math.cos(theta));
+        const x = r * Math.cos(theta);
+        const y = r * Math.sin(theta);
+        const xp = x + (Math.random() - 0.5) * 0.15;
+        const yp = y + (Math.random() - 0.5) * 0.15;
+        points.push({ t: +(i * 0.05).toFixed(2), x: +x.toFixed(2), y: +y.toFixed(2), xp: +xp.toFixed(2), yp: +yp.toFixed(2) });
+      }
+      return points;
+    }
+
+    function generateEnergyData(physicsAware) {
+      const points = [];
+      for (let i = 0; i <= 100; i++) {
+        const t = i * 0.05;
+        const Ek = 12 + 5 * Math.sin(2.2 * t);
+        const Ep = 18 - 5 * Math.sin(2.2 * t);
+        const drift = physicsAware ? 0 : 0.04 * t + 0.3 * Math.sin(0.5 * t);
+        const Et = Ek + Ep + drift;
+        points.push({
+          t: +t.toFixed(2),
+          Ek: +Ek.toFixed(3),
+          Ep: +Ep.toFixed(3),
+          Et: +Et.toFixed(3),
+          violation: Math.abs(drift) > 0.5 ? +Math.abs(drift).toFixed(3) : 0
+        });
+      }
+      return points;
+    }
+
+    function generateLatentData() {
+      const points = [];
+      const clusters = [
+        { cx: -3, cy: 2, energy: 0.2, spread: 1.2, n: 50 },
+        { cx: 1, cy: 3, energy: 0.5, spread: 0.8, n: 40 },
+        { cx: 3, cy: -1, energy: 0.75, spread: 1.0, n: 45 },
+        { cx: -1, cy: -3, energy: 0.9, spread: 0.9, n: 35 },
+        { cx: 4, cy: 2.5, energy: 1.0, spread: 0.6, n: 30 },
+      ];
+      let idx = 0;
+      clusters.forEach(cl => {
+        for (let i = 0; i < cl.n; i++) {
+          const angle = Math.random() * 2 * Math.PI;
+          const r = cl.spread * Math.sqrt(Math.random());
+          const x = cl.cx + r * Math.cos(angle);
+          const y = cl.cy + r * Math.sin(angle);
+          const energy = cl.energy + (Math.random() - 0.5) * 0.15;
+          points.push({
+            pc1: +x.toFixed(3),
+            pc2: +y.toFixed(3),
+            energy: +Math.max(0, Math.min(1, energy)).toFixed(3),
+            index: idx++,
+            trajectoryType: ['projectile', 'spring', 'orbit'][Math.floor(Math.random() * 3)]
+          });
+        }
+      });
+      return points;
+    }
+
+    // Precompute data
+    const TRAJECTORY_DATA = {
+      projectile: generateProjectileData(),
+      spring: generateSpringData(),
+      orbit: generateOrbitData(),
+    };
+    const ENERGY_DATA_STANDARD = generateEnergyData(false);
+    const ENERGY_DATA_PHYSICS = generateEnergyData(true);
+    const LATENT_DATA = generateLatentData();
+
+    const EQUATIONS = [
+      {
+        system: 'Projectile',
+        icon: '🎯',
+        equation: 'E = 0.498(v_x^2 + v_y^2) + 9.81y',
+        knownEq: 'E = \\frac{1}{2}mv^2 + mgy',
+        r2: 0.9987,
+        complexity: 5,
+        description: 'Total mechanical energy combining kinetic and gravitational potential'
+      },
+      {
+        system: 'Spring',
+        icon: '🔄',
+        equation: 'E = 0.501v^2 + 2.47x^2',
+        knownEq: 'E = \\frac{1}{2}mv^2 + \\frac{1}{2}kx^2',
+        r2: 0.9954,
+        complexity: 5,
+        description: 'Total energy of simple harmonic oscillator'
+      },
+      {
+        system: 'Orbit',
+        icon: '🌍',
+        equation: 'L = 1.001(xv_y - yv_x)',
+        knownEq: 'L = m(xv_y - yv_x)',
+        r2: 0.9991,
+        complexity: 7,
+        description: 'Angular momentum conservation from rotational symmetry'
+      }
+    ];
+
+    const SYSTEM_PARAMS = {
+      projectile: { 'v₀': '25 m/s', 'θ': '55°', 'g': '9.81 m/s²' },
+      spring: { 'k': '4.94 N/m', 'x₀': '2.0 m', 'm': '1.0 kg' },
+      orbit: { 'a': '10 AU', 'e': '0.5', 'GM': '400' },
+    };
+
+    const TABS = ['Trajectory Viewer', 'Energy Monitor', 'Latent Space', 'Equations'];
+
+    // ─────────────────────────────────────────────
+    // KaTeX Component
+    // ─────────────────────────────────────────────
+
+    function LaTeX({ math, display }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current) {
+          try {
+            katex.render(math, ref.current, { throwOnError: false, displayMode: !!display });
+          } catch(e) {
+            ref.current.textContent = math;
+          }
+        }
+      }, [math, display]);
+      return React.createElement('span', { ref });
+    }
+
+    // ─────────────────────────────────────────────
+    // TAB 1: Trajectory Viewer
+    // ─────────────────────────────────────────────
+
+    function TrajectoryViewer() {
+      const [system, setSystem] = useState('projectile');
+      const [animIdx, setAnimIdx] = useState(0);
+      const data = TRAJECTORY_DATA[system];
+      const params = SYSTEM_PARAMS[system];
+
+      useEffect(() => {
+        setAnimIdx(0);
+      }, [system]);
+
+      useEffect(() => {
+        if (animIdx < data.length) {
+          const timer = setTimeout(() => setAnimIdx(prev => Math.min(prev + 1, data.length)), 40);
+          return () => clearTimeout(timer);
+        }
+      }, [animIdx, data.length]);
+
+      const animatedData = data.slice(0, animIdx);
+      const isSpring = system === 'spring';
+
+      return React.createElement('div', { className: 'fade-in' },
+        React.createElement('div', { className: 'flex flex-col lg:flex-row gap-6' },
+          // Main chart
+          React.createElement('div', { className: 'flex-1 glass-card p-6' },
+            React.createElement('div', { className: 'flex items-center justify-between mb-4' },
+              React.createElement('h3', { className: 'text-lg font-semibold text-slate-200' }, 'Trajectory Animation'),
+              React.createElement('select', {
+                value: system,
+                onChange: (e) => setSystem(e.target.value),
+                className: 'bg-slate-700 text-slate-200 px-4 py-2 rounded-lg border border-slate-600 focus:border-indigo-500 focus:outline-none text-sm',
+                id: 'system-selector'
+              },
+                React.createElement('option', { value: 'projectile' }, '🎯 Projectile'),
+                React.createElement('option', { value: 'spring' }, '🔄 Spring'),
+                React.createElement('option', { value: 'orbit' }, '🌍 Orbit')
+              )
+            ),
+            React.createElement(ResponsiveContainer, { width: '100%', height: 380 },
+              React.createElement(LineChart, { data: animatedData, margin: { top: 10, right: 30, left: 10, bottom: 10 } },
+                React.createElement(CartesianGrid, { strokeDasharray: '3 3', stroke: '#334155' }),
+                React.createElement(XAxis, {
+                  dataKey: isSpring ? 't' : 'x',
+                  stroke: '#94a3b8',
+                  label: { value: isSpring ? 'Time (s)' : 'x (m)', position: 'insideBottom', offset: -5, fill: '#94a3b8' },
+                  tick: { fill: '#94a3b8', fontSize: 11 }
+                }),
+                React.createElement(YAxis, {
+                  stroke: '#94a3b8',
+                  label: { value: isSpring ? 'x (m)' : 'y (m)', angle: -90, position: 'insideLeft', offset: 10, fill: '#94a3b8' },
+                  tick: { fill: '#94a3b8', fontSize: 11 }
+                }),
+                React.createElement(Tooltip, {
+                  contentStyle: { background: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#e2e8f0' },
+                  labelStyle: { color: '#94a3b8' }
+                }),
+                React.createElement(Legend, { wrapperStyle: { color: '#94a3b8' } }),
+                React.createElement(Line, {
+                  type: 'monotone',
+                  dataKey: isSpring ? 'x' : 'y',
+                  stroke: '#6366f1',
+                  strokeWidth: 2.5,
+                  dot: false,
+                  name: 'True Path',
+                  isAnimationActive: false
+                }),
+                React.createElement(Line, {
+                  type: 'monotone',
+                  dataKey: isSpring ? 'xp' : 'yp',
+                  stroke: '#f97316',
+                  strokeWidth: 2,
+                  dot: false,
+                  strokeDasharray: '5 5',
+                  name: 'Predicted',
+                  isAnimationActive: false
+                })
+              )
+            )
+          ),
+          // Side panel
+          React.createElement('div', { className: 'w-full lg:w-72 flex flex-col gap-4' },
+            React.createElement('div', { className: 'glass-card p-5' },
+              React.createElement('h4', { className: 'text-sm font-semibold text-indigo-400 mb-3 uppercase tracking-wider' }, 'System Parameters'),
+              Object.entries(params).map(([k, v]) =>
+                React.createElement('div', { key: k, className: 'flex justify-between items-center py-2 border-b border-slate-700/50 last:border-0' },
+                  React.createElement('span', { className: 'param-label' }, k),
+                  React.createElement('span', { className: 'param-value' }, v)
+                )
+              )
+            ),
+            React.createElement('div', { className: 'glass-card p-5' },
+              React.createElement('h4', { className: 'text-sm font-semibold text-indigo-400 mb-3 uppercase tracking-wider' }, 'Animation'),
+              React.createElement('div', { className: 'flex items-center gap-3' },
+                React.createElement('div', { className: 'flex-1 bg-slate-700 rounded-full h-2 overflow-hidden' },
+                  React.createElement('div', {
+                    className: 'h-full rounded-full transition-all duration-100',
+                    style: { width: `${(animIdx / data.length) * 100}%`, background: 'linear-gradient(90deg, #6366f1, #8b5cf6)' }
+                  })
+                ),
+                React.createElement('span', { className: 'text-xs text-slate-400' }, `${animIdx}/${data.length}`)
+              ),
+              React.createElement('button', {
+                onClick: () => setAnimIdx(0),
+                className: 'mt-3 w-full py-2 rounded-lg text-sm font-medium transition-all hover:opacity-90',
+                style: { background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' },
+                id: 'replay-button'
+              }, '↻ Replay')
+            ),
+            React.createElement('div', { className: 'glass-card p-5' },
+              React.createElement('h4', { className: 'text-sm font-semibold text-indigo-400 mb-2 uppercase tracking-wider' }, 'Legend'),
+              React.createElement('div', { className: 'flex items-center gap-2 mb-2' },
+                React.createElement('div', { className: 'w-8 h-0.5 bg-indigo-500 rounded' }),
+                React.createElement('span', { className: 'text-xs text-slate-300' }, 'True Path')
+              ),
+              React.createElement('div', { className: 'flex items-center gap-2' },
+                React.createElement('div', { className: 'w-8 h-0.5 rounded', style: { background: '#f97316', borderTop: '2px dashed #f97316', height: 0 } }),
+                React.createElement('span', { className: 'text-xs text-slate-300' }, 'Predicted (NN)')
+              )
+            )
+          )
+        )
+      );
+    }
+
+    // ─────────────────────────────────────────────
+    // TAB 2: Energy Monitor
+    // ─────────────────────────────────────────────
+
+    function EnergyMonitor() {
+      const [physicsAware, setPhysicsAware] = useState(false);
+      const data = physicsAware ? ENERGY_DATA_PHYSICS : ENERGY_DATA_STANDARD;
+
+      const violationRanges = useMemo(() => {
+        const ranges = [];
+        let start = null;
+        data.forEach((d, i) => {
+          if (d.violation > 0 && start === null) start = i;
+          if ((d.violation === 0 || i === data.length - 1) && start !== null) {
+            ranges.push({ x1: data[start].t, x2: data[i].t });
+            start = null;
+          }
+        });
+        return ranges;
+      }, [data]);
+
+      return React.createElement('div', { className: 'fade-in' },
+        React.createElement('div', { className: 'glass-card p-6' },
+          React.createElement('div', { className: 'flex items-center justify-between mb-6' },
+            React.createElement('h3', { className: 'text-lg font-semibold text-slate-200' }, 'Energy Components Over Time'),
+            React.createElement('div', { className: 'flex items-center gap-4' },
+              React.createElement('span', { className: `text-sm font-medium ${!physicsAware ? 'text-slate-200' : 'text-slate-500'}` }, 'Standard Model'),
+              React.createElement('div', {
+                className: `toggle-switch ${physicsAware ? 'active' : ''}`,
+                onClick: () => setPhysicsAware(!physicsAware),
+                id: 'model-toggle'
+              },
+                React.createElement('div', { className: 'toggle-knob' })
+              ),
+              React.createElement('span', { className: `text-sm font-medium ${physicsAware ? 'text-slate-200' : 'text-slate-500'}` }, 'Physics-Aware')
+            )
+          ),
+          React.createElement(ResponsiveContainer, { width: '100%', height: 420 },
+            React.createElement(LineChart, { data, margin: { top: 10, right: 30, left: 10, bottom: 10 } },
+              React.createElement(CartesianGrid, { strokeDasharray: '3 3', stroke: '#334155' }),
+              React.createElement(XAxis, {
+                dataKey: 't', stroke: '#94a3b8',
+                label: { value: 'Time (s)', position: 'insideBottom', offset: -5, fill: '#94a3b8' },
+                tick: { fill: '#94a3b8', fontSize: 11 }
+              }),
+              React.createElement(YAxis, {
+                stroke: '#94a3b8',
+                label: { value: 'Energy (J)', angle: -90, position: 'insideLeft', offset: 10, fill: '#94a3b8' },
+                tick: { fill: '#94a3b8', fontSize: 11 }
+              }),
+              React.createElement(Tooltip, {
+                contentStyle: { background: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#e2e8f0' },
+                labelFormatter: (v) => `t = ${v}s`
+              }),
+              React.createElement(Legend, { wrapperStyle: { color: '#94a3b8' } }),
+              ...violationRanges.map((range, i) =>
+                React.createElement(ReferenceArea, {
+                  key: `viol-${i}`,
+                  x1: range.x1, x2: range.x2,
+                  fill: 'rgba(239, 68, 68, 0.08)',
+                  strokeOpacity: 0
+                })
+              ),
+              React.createElement(Line, { type: 'monotone', dataKey: 'Ek', stroke: '#3b82f6', strokeWidth: 2, dot: false, name: 'E_kinetic', isAnimationActive: false }),
+              React.createElement(Line, { type: 'monotone', dataKey: 'Ep', stroke: '#22c55e', strokeWidth: 2, dot: false, name: 'E_potential', isAnimationActive: false }),
+              React.createElement(Line, { type: 'monotone', dataKey: 'Et', stroke: '#ef4444', strokeWidth: 2.5, dot: false, name: 'E_total', isAnimationActive: false })
+            )
+          ),
+          // Info cards
+          React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-3 gap-4 mt-6' },
+            React.createElement('div', { className: 'glass-card p-4 text-center' },
+              React.createElement('div', { className: 'text-xs text-slate-400 uppercase tracking-wider mb-1' }, 'Avg Energy Drift'),
+              React.createElement('div', { className: `text-2xl font-bold ${physicsAware ? 'text-green-400' : 'text-red-400'}` },
+                physicsAware ? '0.3%' : '12.4%'
+              )
+            ),
+            React.createElement('div', { className: 'glass-card p-4 text-center' },
+              React.createElement('div', { className: 'text-xs text-slate-400 uppercase tracking-wider mb-1' }, 'Max |ΔE|'),
+              React.createElement('div', { className: `text-2xl font-bold ${physicsAware ? 'text-green-400' : 'text-red-400'}` },
+                physicsAware ? '0.008' : '0.347'
+              )
+            ),
+            React.createElement('div', { className: 'glass-card p-4 text-center' },
+              React.createElement('div', { className: 'text-xs text-slate-400 uppercase tracking-wider mb-1' }, 'Model Type'),
+              React.createElement('div', { className: 'text-lg font-bold text-indigo-400' },
+                physicsAware ? 'Physics-Informed' : 'Standard NN'
+              )
+            )
+          )
+        )
+      );
+    }
+
+    // ─────────────────────────────────────────────
+    // TAB 3: Latent Space Explorer
+    // ─────────────────────────────────────────────
+
+    function LatentSpaceExplorer() {
+      const [selectedPoint, setSelectedPoint] = useState(null);
+
+      function energyToColor(energy) {
+        const r = Math.round(50 + energy * 205);
+        const g = Math.round(80 - energy * 40);
+        const b = Math.round(240 - energy * 180);
+        return `rgb(${r},${g},${b})`;
+      }
+
+      const miniTrajectory = useMemo(() => {
+        if (!selectedPoint) return [];
+        const seed = selectedPoint.index;
+        const pts = [];
+        for (let i = 0; i <= 30; i++) {
+          const t = i * 0.1;
+          pts.push({
+            t,
+            x: Math.sin(t * (1 + seed * 0.1)) * (2 + selectedPoint.energy * 3),
+            y: Math.cos(t * (1.5 + seed * 0.05)) * (2 + selectedPoint.energy * 2)
+          });
+        }
+        return pts;
+      }, [selectedPoint]);
+
+      const CustomTooltipContent = ({ active, payload }) => {
+        if (active && payload && payload.length > 0) {
+          const d = payload[0].payload;
+          return React.createElement('div', {
+            style: { background: '#1e293b', border: '1px solid #334155', borderRadius: 8, padding: '10px 14px', color: '#e2e8f0', fontSize: 12 }
+          },
+            React.createElement('div', null, React.createElement('strong', null, `Trajectory #${d.index}`)),
+            React.createElement('div', null, `Energy: ${d.energy.toFixed(3)}`),
+            React.createElement('div', null, `PC1: ${d.pc1.toFixed(2)}, PC2: ${d.pc2.toFixed(2)}`),
+            React.createElement('div', { style: { color: '#94a3b8', marginTop: 4 } }, `Type: ${d.trajectoryType}`)
+          );
+        }
+        return null;
+      };
+
+      return React.createElement('div', { className: 'fade-in' },
+        React.createElement('div', { className: 'flex flex-col lg:flex-row gap-6' },
+          React.createElement('div', { className: 'flex-1 glass-card p-6' },
+            React.createElement('h3', { className: 'text-lg font-semibold text-slate-200 mb-4' }, 'Latent Space (PCA Projection)'),
+            React.createElement(ResponsiveContainer, { width: '100%', height: 450 },
+              React.createElement(ScatterChart, { margin: { top: 10, right: 30, left: 10, bottom: 10 } },
+                React.createElement(CartesianGrid, { strokeDasharray: '3 3', stroke: '#334155' }),
+                React.createElement(XAxis, {
+                  dataKey: 'pc1', type: 'number', stroke: '#94a3b8',
+                  label: { value: 'PCA Dimension 1', position: 'insideBottom', offset: -5, fill: '#94a3b8' },
+                  tick: { fill: '#94a3b8', fontSize: 11 },
+                  name: 'PC1'
+                }),
+                React.createElement(YAxis, {
+                  dataKey: 'pc2', type: 'number', stroke: '#94a3b8',
+                  label: { value: 'PCA Dimension 2', angle: -90, position: 'insideLeft', offset: 10, fill: '#94a3b8' },
+                  tick: { fill: '#94a3b8', fontSize: 11 },
+                  name: 'PC2'
+                }),
+                React.createElement(ZAxis, { range: [40, 40] }),
+                React.createElement(Tooltip, { content: React.createElement(CustomTooltipContent) }),
+                React.createElement(Scatter, {
+                  data: LATENT_DATA,
+                  onClick: (data) => { if (data) setSelectedPoint(data); },
+                  cursor: 'pointer',
+                  isAnimationActive: false
+                },
+                  LATENT_DATA.map((entry, i) =>
+                    React.createElement(Cell, {
+                      key: i,
+                      fill: energyToColor(entry.energy),
+                      stroke: selectedPoint && selectedPoint.index === entry.index ? '#fff' : 'transparent',
+                      strokeWidth: selectedPoint && selectedPoint.index === entry.index ? 2 : 0
+                    })
+                  )
+                )
+              )
+            ),
+            // Color legend bar
+            React.createElement('div', { className: 'mt-4 flex items-center gap-3' },
+              React.createElement('span', { className: 'text-xs text-slate-400' }, 'Low Energy'),
+              React.createElement('div', {
+                className: 'flex-1 h-3 rounded-full',
+                style: { background: 'linear-gradient(90deg, rgb(50,80,240), rgb(150,60,150), rgb(255,40,60))' }
+              }),
+              React.createElement('span', { className: 'text-xs text-slate-400' }, 'High Energy')
+            )
+          ),
+          // Side panel
+          React.createElement('div', { className: 'w-full lg:w-80 flex flex-col gap-4' },
+            React.createElement('div', { className: 'glass-card p-5' },
+              React.createElement('h4', { className: 'text-sm font-semibold text-indigo-400 mb-3 uppercase tracking-wider' }, 'Selected Point'),
+              selectedPoint
+                ? React.createElement('div', null,
+                    React.createElement('div', { className: 'grid grid-cols-2 gap-3 mb-4' },
+                      React.createElement('div', null,
+                        React.createElement('div', { className: 'param-label' }, 'Index'),
+                        React.createElement('div', { className: 'param-value' }, `#${selectedPoint.index}`)
+                      ),
+                      React.createElement('div', null,
+                        React.createElement('div', { className: 'param-label' }, 'Energy'),
+                        React.createElement('div', { className: 'param-value' }, selectedPoint.energy.toFixed(3))
+                      ),
+                      React.createElement('div', null,
+                        React.createElement('div', { className: 'param-label' }, 'PC1'),
+                        React.createElement('div', { className: 'param-value' }, selectedPoint.pc1.toFixed(2))
+                      ),
+                      React.createElement('div', null,
+                        React.createElement('div', { className: 'param-label' }, 'PC2'),
+                        React.createElement('div', { className: 'param-value' }, selectedPoint.pc2.toFixed(2))
+                      )
+                    ),
+                    React.createElement('div', { className: 'param-label mb-1' }, 'Type'),
+                    React.createElement('div', { className: 'badge badge-green' }, selectedPoint.trajectoryType)
+                  )
+                : React.createElement('p', { className: 'text-sm text-slate-500' }, 'Click a point on the scatter plot to inspect its details.')
+            ),
+            selectedPoint && React.createElement('div', { className: 'glass-card p-5' },
+              React.createElement('h4', { className: 'text-sm font-semibold text-indigo-400 mb-3 uppercase tracking-wider' }, 'Trajectory Preview'),
+              React.createElement(ResponsiveContainer, { width: '100%', height: 200 },
+                React.createElement(LineChart, { data: miniTrajectory, margin: { top: 5, right: 10, left: -10, bottom: 5 } },
+                  React.createElement(CartesianGrid, { strokeDasharray: '3 3', stroke: '#334155' }),
+                  React.createElement(XAxis, { dataKey: 'x', stroke: '#94a3b8', tick: { fontSize: 9, fill: '#94a3b8' },
+                    label: { value: 'x', position: 'insideBottom', offset: -3, fill: '#94a3b8', fontSize: 10 } }),
+                  React.createElement(YAxis, { dataKey: 'y', stroke: '#94a3b8', tick: { fontSize: 9, fill: '#94a3b8' },
+                    label: { value: 'y', angle: -90, position: 'insideLeft', offset: 15, fill: '#94a3b8', fontSize: 10 } }),
+                  React.createElement(Line, { type: 'monotone', dataKey: 'y', stroke: '#8b5cf6', strokeWidth: 2, dot: false, isAnimationActive: false })
+                )
+              )
+            ),
+            React.createElement('div', { className: 'glass-card p-5' },
+              React.createElement('h4', { className: 'text-sm font-semibold text-indigo-400 mb-3 uppercase tracking-wider' }, 'Cluster Stats'),
+              React.createElement('div', { className: 'text-sm text-slate-300' },
+                React.createElement('div', { className: 'flex justify-between py-1.5 border-b border-slate-700/50' },
+                  React.createElement('span', { className: 'text-slate-400' }, 'Total Points'),
+                  React.createElement('span', { className: 'font-semibold' }, LATENT_DATA.length)
+                ),
+                React.createElement('div', { className: 'flex justify-between py-1.5 border-b border-slate-700/50' },
+                  React.createElement('span', { className: 'text-slate-400' }, 'Clusters'),
+                  React.createElement('span', { className: 'font-semibold' }, '5')
+                ),
+                React.createElement('div', { className: 'flex justify-between py-1.5' },
+                  React.createElement('span', { className: 'text-slate-400' }, 'Latent Dim'),
+                  React.createElement('span', { className: 'font-semibold' }, '16 → 2 (PCA)')
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    // ─────────────────────────────────────────────
+    // TAB 4: Discovered Equations
+    // ─────────────────────────────────────────────
+
+    function DiscoveredEquations() {
+      function r2Badge(score) {
+        const cls = score > 0.95 ? 'badge-green' : score > 0.90 ? 'badge-yellow' : 'badge-red';
+        return React.createElement('span', { className: `badge ${cls}` }, `R² = ${score.toFixed(4)}`);
+      }
+
+      return React.createElement('div', { className: 'fade-in' },
+        React.createElement('div', { className: 'grid grid-cols-1 lg:grid-cols-3 gap-6' },
+          EQUATIONS.map((eq, i) =>
+            React.createElement('div', { key: i, className: 'glass-card p-6 flex flex-col', id: `equation-card-${i}` },
+              // Header
+              React.createElement('div', { className: 'flex items-center gap-3 mb-5' },
+                React.createElement('span', { className: 'text-3xl' }, eq.icon),
+                React.createElement('div', null,
+                  React.createElement('h3', { className: 'text-lg font-bold text-slate-200' }, eq.system),
+                  React.createElement('p', { className: 'text-xs text-slate-400 mt-0.5' }, eq.description)
+                )
+              ),
+              // Discovered equation
+              React.createElement('div', { className: 'mb-5' },
+                React.createElement('div', { className: 'param-label mb-2' }, 'Discovered Equation'),
+                React.createElement('div', {
+                  className: 'p-4 rounded-xl text-center text-lg',
+                  style: { background: 'rgba(99, 102, 241, 0.08)', border: '1px solid rgba(99, 102, 241, 0.2)' }
+                },
+                  React.createElement(LaTeX, { math: eq.equation, display: false })
+                )
+              ),
+              // Known physics
+              React.createElement('div', { className: 'mb-5' },
+                React.createElement('div', { className: 'param-label mb-2' }, 'Known Physics'),
+                React.createElement('div', {
+                  className: 'p-3 rounded-xl text-center text-base',
+                  style: { background: 'rgba(34, 197, 94, 0.06)', border: '1px solid rgba(34, 197, 94, 0.15)' }
+                },
+                  React.createElement(LaTeX, { math: eq.knownEq, display: false })
+                )
+              ),
+              // Metrics
+              React.createElement('div', { className: 'mt-auto' },
+                React.createElement('div', { className: 'flex items-center justify-between pt-4 border-t border-slate-700/50' },
+                  r2Badge(eq.r2),
+                  React.createElement('div', { className: 'flex items-center gap-1.5' },
+                    React.createElement('span', { className: 'text-xs text-slate-400' }, 'Complexity:'),
+                    React.createElement('span', {
+                      className: 'inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold',
+                      style: { background: 'rgba(139,92,246,0.2)', color: '#a78bfa' }
+                    }, eq.complexity)
+                  )
+                )
+              )
+            )
+          )
+        ),
+        // Summary table
+        React.createElement('div', { className: 'glass-card p-6 mt-6' },
+          React.createElement('h3', { className: 'text-lg font-semibold text-slate-200 mb-4' }, 'Summary of Discoveries'),
+          React.createElement('p', { className: 'text-sm text-slate-400 mb-4 leading-relaxed' },
+            'All three systems show R² > 0.99, demonstrating that the physics-informed neural network successfully learned conservation laws. ',
+            'The discovered equations closely match known physics, with coefficients deviating less than 1% from theoretical values. ',
+            'Notably, the orbital angular momentum conservation was discovered without any prior knowledge of rotational symmetry — a remarkable demonstration of Noether\'s theorem emerging from data.'
+          ),
+          React.createElement('div', { className: 'overflow-x-auto' },
+            React.createElement('table', { className: 'w-full text-sm text-left' },
+              React.createElement('thead', null,
+                React.createElement('tr', { className: 'border-b border-slate-700' },
+                  React.createElement('th', { className: 'pb-3 text-slate-400 font-medium' }, 'System'),
+                  React.createElement('th', { className: 'pb-3 text-slate-400 font-medium' }, 'Quantity'),
+                  React.createElement('th', { className: 'pb-3 text-slate-400 font-medium' }, 'R² Score'),
+                  React.createElement('th', { className: 'pb-3 text-slate-400 font-medium' }, 'Symmetry')
+                )
+              ),
+              React.createElement('tbody', null,
+                React.createElement('tr', { className: 'border-b border-slate-700/50' },
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, '🎯 Projectile'),
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Energy'),
+                  React.createElement('td', { className: 'py-2.5' }, React.createElement('span', { className: 'badge badge-green' }, '0.9987')),
+                  React.createElement('td', { className: 'py-2.5 text-slate-400' }, 'Time translation')
+                ),
+                React.createElement('tr', { className: 'border-b border-slate-700/50' },
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, '🔄 Spring'),
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Energy'),
+                  React.createElement('td', { className: 'py-2.5' }, React.createElement('span', { className: 'badge badge-green' }, '0.9954')),
+                  React.createElement('td', { className: 'py-2.5 text-slate-400' }, 'Time translation')
+                ),
+                React.createElement('tr', null,
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, '🌍 Orbit'),
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Angular Mom.'),
+                  React.createElement('td', { className: 'py-2.5' }, React.createElement('span', { className: 'badge badge-green' }, '0.9991')),
+                  React.createElement('td', { className: 'py-2.5 text-slate-400' }, 'Rotational')
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    // ─────────────────────────────────────────────
+    // MAIN APP
+    // ─────────────────────────────────────────────
+
+    function App() {
+      const [activeTab, setActiveTab] = useState(0);
+
+      const tabContent = [
+        React.createElement(TrajectoryViewer, { key: 'tab-0' }),
+        React.createElement(EnergyMonitor, { key: 'tab-1' }),
+        React.createElement(LatentSpaceExplorer, { key: 'tab-2' }),
+        React.createElement(DiscoveredEquations, { key: 'tab-3' }),
+      ];
+
+      return React.createElement('div', { className: 'min-h-screen flex flex-col' },
+        // Header
+        React.createElement('header', { className: 'pt-8 pb-6 px-6 text-center' },
+          React.createElement('h1', { className: 'text-4xl md:text-5xl font-extrabold gradient-text mb-2' }, 'NeurophysicsLab'),
+          React.createElement('p', { className: 'text-slate-400 text-base md:text-lg font-light' }, 'Learning Conservation Laws from Motion Data'),
+          // Tab bar
+          React.createElement('nav', { className: 'mt-8 flex justify-center gap-2 flex-wrap', id: 'tab-nav' },
+            TABS.map((tab, i) =>
+              React.createElement('button', {
+                key: i,
+                onClick: () => setActiveTab(i),
+                className: `px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${activeTab === i ? 'tab-active shadow-lg shadow-indigo-500/20' : 'tab-inactive'}`,
+                id: `tab-${i}`
+              }, tab)
+            )
+          )
+        ),
+        // Content
+        React.createElement('main', { className: 'flex-1 px-4 md:px-8 pb-8 max-w-7xl w-full mx-auto' },
+          tabContent[activeTab]
+        ),
+        // Footer
+        React.createElement('footer', { className: 'py-6 text-center border-t border-slate-800' },
+          React.createElement('p', { className: 'text-sm text-slate-500' }, 'NeurophysicsLab — Discovering Physics with Neural Networks')
+        )
+      );
+    }
+
+    // Mount
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>
+]]>
