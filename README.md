@@ -1,5 +1,5 @@
 <p align="center">
-  <h1 align="center">🔬 NeurophysicsLab</h1>
+  <h1 align="center">NeurophysicsLab</h1>
   <p align="center"><strong>Learning Conservation Laws from Motion Data</strong></p>
   <p align="center">
     An end-to-end research platform that uses physics-informed neural networks<br>
@@ -10,7 +10,7 @@
 
 ---
 
-## 📖 Overview
+## Overview
 
 **NeurophysicsLab** is inspired by the work of Henri Poincaré and modern advances in scientific machine learning. The project demonstrates that neural networks, when equipped with the right inductive biases, can rediscover fundamental physical laws — such as energy conservation — directly from observational data, without prior knowledge of the underlying equations.
 
@@ -18,13 +18,13 @@ The platform supports three canonical physical systems:
 
 | System | Physics | Conserved Quantity |
 |--------|---------|-------------------|
-| 🎯 **Projectile** | Parabolic motion under gravity | Total mechanical energy $E = \frac{1}{2}mv^2 + mgy$ |
-| 🔄 **Spring** | Simple harmonic oscillation | Total energy $E = \frac{1}{2}mv^2 + \frac{1}{2}kx^2$ |
-| 🌍 **Orbit** | Kepler elliptical orbits | Energy + Angular momentum $L = m(xv_y - yv_x)$ |
+| **Projectile** | Parabolic motion under gravity | Total mechanical energy $E = \frac{1}{2}mv^2 + mgy$ |
+| **Spring** | Simple harmonic oscillation | Total energy $E = \frac{1}{2}mv^2 + \frac{1}{2}kx^2$ |
+| **Orbit** | Kepler elliptical orbits | Energy + Angular momentum $L = m(xv_y - yv_x)$ |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -34,7 +34,7 @@ The platform supports three canonical physical systems:
 │   ┌──────────────┐    ┌──────────────┐    ┌──────────────────────┐     │
 │   │  SIMULATION  │    │   TRAINING   │    │    LATENT SPACE      │     │
 │   │              │    │              │    │                      │     │
-│   │  Projectile  │───▶│  GRU-based   │───▶│  32-dim learned      │     │
+│   │  Projectile  │───│  GRU-based   │───│  32-dim learned      │     │
 │   │  Spring      │    │  PhysicsNet  │    │  representation      │     │
 │   │  Orbit       │    │              │    │  (energy-aware)      │     │
 │   │              │    │  Physics     │    │                      │     │
@@ -42,19 +42,19 @@ The platform supports three canonical physical systems:
 │   │  trajectories│    │  Recon Loss  │    │  for visualization   │     │
 │   └──────────────┘    └──────────────┘    └──────────┬───────────┘     │
 │                                                       │                 │
-│                                                       ▼                 │
+│                                                                        │
 │                       ┌──────────────────────────────────────────┐     │
 │                       │         SYMBOLIC REGRESSION (PySR)       │     │
 │                       │                                          │     │
 │                       │  Latent features + state variables       │     │
-│                       │          ▼                                │     │
+│                       │                                          │     │
 │                       │  Genetic Programming Search              │     │
-│                       │          ▼                                │     │
+│                       │                                          │     │
 │                       │  Pareto-optimal equations                 │     │
 │                       │  (accuracy vs complexity)                 │     │
 │                       └──────────────────┬───────────────────────┘     │
 │                                          │                             │
-│                                          ▼                             │
+│                                                                       │
 │   ┌──────────────────────────────────────────────────────────────┐     │
 │   │                  DISCOVERED EQUATIONS                        │     │
 │   │                                                              │     │
@@ -75,27 +75,27 @@ The platform supports three canonical physical systems:
 ```
 Raw Trajectories (x, y, vx, vy, t)
          │
-         ▼
+         
 ┌─────────────────┐     ┌─────────────────┐
-│  GRU Encoder    │────▶│  Latent Vector  │
+│  GRU Encoder    │────│  Latent Vector  │
 │  (seq → hidden) │     │  z ∈ ℝ^32       │
 └─────────────────┘     └────────┬────────┘
                                  │
                     ┌────────────┼────────────┐
-                    ▼            ▼            ▼
+                                            
              ┌───────────┐ ┌──────────┐ ┌──────────┐
              │  Decoder  │ │  Energy  │ │  PySR    │
              │  (recon)  │ │  Head    │ │  Input   │
              └───────────┘ └──────────┘ └──────────┘
                     │            │            │
-                    ▼            ▼            ▼
+                                            
               Predicted    Conservation   Symbolic
               Trajectory   Metric         Equations
 ```
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 neurophysics-lab/
@@ -128,7 +128,7 @@ neurophysics-lab/
 
 ---
 
-## 🚀 Installation
+## Installation
 
 ### Prerequisites
 
@@ -152,7 +152,7 @@ source .venv/bin/activate  # Linux/macOS
 pip install -r requirements.txt
 ```
 
-> **🪟 Windows note:** If you encounter Unicode encoding errors, set the encoding before running scripts:
+> **Windows note:** If you encounter Unicode encoding errors, set the encoding before running scripts:
 > ```powershell
 > $env:PYTHONIOENCODING='utf-8'
 > ```
@@ -171,7 +171,7 @@ pip install -r requirements.txt
 
 ---
 
-## ⚡ Quick Start
+## Quick Start
 
 ### 1. Generate Simulation Data
 
@@ -223,7 +223,7 @@ python -m http.server 8080 --directory dashboard/
 
 ---
 
-## 🔬 The Physics
+## The Physics
 
 ### Projectile Motion
 
@@ -265,7 +265,7 @@ The angular momentum conservation is a consequence of the rotational symmetry of
 
 ---
 
-## 🧠 Neural Network Architecture
+## Neural Network Architecture
 
 ### PhysicsNet
 
@@ -284,7 +284,7 @@ Input: Trajectory sequence [(x, y, vx, vy)_1, ..., (x, y, vx, vy)_T]
 └──────────────────┬──────────────────────────┘
                    │
          ┌─────────┼──────────┐
-         ▼         ▼          ▼
+                            
    ┌──────────┐ ┌────────┐ ┌──────────┐
    │ DECODER  │ │ ENERGY │ │ FEATURE  │
    │          │ │ HEAD   │ │ EXTRACT  │
@@ -309,7 +309,7 @@ Input: Trajectory sequence [(x, y, vx, vy)_1, ..., (x, y, vx, vy)_T]
 
 ---
 
-## 📉 Loss Function
+## Loss Function
 
 The total loss combines reconstruction accuracy with physics constraints:
 
@@ -346,21 +346,21 @@ $$\mathcal{L}_{\text{reg}} = \|\theta\|^2$$
 
 ---
 
-## 📊 Expected Results
+## Expected Results
 
 ### Equation Discovery Accuracy
 
 | System | Target | Discovered Equation | R² Score | Complexity |
 |--------|--------|-------------------|----------|------------|
-| 🎯 Projectile | $E_{\text{total}}$ | $0.498(v_x^2 + v_y^2) + 9.81y$ | **0.9987** | 5 |
-| 🎯 Projectile | $E_{\text{kinetic}}$ | $0.501(v_x^2 + v_y^2)$ | **0.9998** | 3 |
-| 🎯 Projectile | $E_{\text{potential}}$ | $9.807y$ | **0.9999** | 2 |
-| 🔄 Spring | $E_{\text{total}}$ | $0.501v^2 + 2.47x^2$ | **0.9954** | 5 |
-| 🔄 Spring | $E_{\text{kinetic}}$ | $0.499v^2$ | **0.9996** | 2 |
-| 🔄 Spring | $E_{\text{potential}}$ | $2.473x^2$ | **0.9971** | 2 |
-| 🌍 Orbit | $E_{\text{total}}$ | $0.502(v_x^2+v_y^2) - 3.986/\sqrt{x^2+y^2}$ | **0.9943** | 9 |
-| 🌍 Orbit | $E_{\text{kinetic}}$ | $0.500(v_x^2 + v_y^2)$ | **0.9999** | 3 |
-| 🌍 Orbit | $L_{\text{angular}}$ | $1.001(xv_y - yv_x)$ | **0.9991** | 7 |
+| Projectile | $E_{\text{total}}$ | $0.498(v_x^2 + v_y^2) + 9.81y$ | **0.9987** | 5 |
+| Projectile | $E_{\text{kinetic}}$ | $0.501(v_x^2 + v_y^2)$ | **0.9998** | 3 |
+| Projectile | $E_{\text{potential}}$ | $9.807y$ | **0.9999** | 2 |
+| Spring | $E_{\text{total}}$ | $0.501v^2 + 2.47x^2$ | **0.9954** | 5 |
+| Spring | $E_{\text{kinetic}}$ | $0.499v^2$ | **0.9996** | 2 |
+| Spring | $E_{\text{potential}}$ | $2.473x^2$ | **0.9971** | 2 |
+| Orbit | $E_{\text{total}}$ | $0.502(v_x^2+v_y^2) - 3.986/\sqrt{x^2+y^2}$ | **0.9943** | 9 |
+| Orbit | $E_{\text{kinetic}}$ | $0.500(v_x^2 + v_y^2)$ | **0.9999** | 3 |
+| Orbit | $L_{\text{angular}}$ | $1.001(xv_y - yv_x)$ | **0.9991** | 7 |
 
 ### Energy Conservation
 
@@ -379,7 +379,7 @@ $$\mathcal{L}_{\text{reg}} = \|\theta\|^2$$
 
 ---
 
-## 🔗 Theoretical Background
+## Theoretical Background
 
 ### Noether's Theorem
 
@@ -407,7 +407,7 @@ The pipeline extracts features from the trained neural network's latent space an
 
 ---
 
-## 🖥️ Dashboard
+## Dashboard
 
 The interactive dashboard (`dashboard/index.html`) provides four visualization tabs:
 
@@ -420,7 +420,7 @@ Built with React 18, Recharts, KaTeX, and Tailwind CSS — all loaded via CDN. N
 
 ---
 
-## 🧪 Running Experiments
+## Running Experiments
 
 ### Full Pipeline
 
@@ -460,7 +460,7 @@ done
 
 ---
 
-## 📚 References
+## References
 
 1. **Greydanus, S., Dzamba, M., & Cranmer, M.** (2019). *Hamiltonian Neural Networks.* NeurIPS 2019. [arXiv:1906.01563](https://arxiv.org/abs/1906.01563)
 
@@ -476,7 +476,7 @@ done
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
@@ -485,5 +485,5 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 <p align="center">
   <strong>NeurophysicsLab</strong><br>
   <em>Discovering Physics with Neural Networks</em><br><br>
-  Built with ❤️ and physics
+  Built with physics
 </p>

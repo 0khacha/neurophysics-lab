@@ -30,7 +30,7 @@ Sample trajectory plots are saved to ``plots/``.
 from __future__ import annotations
 
 import pathlib
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
 import matplotlib
 matplotlib.use("Agg")  # non-interactive backend for headless rendering
@@ -506,7 +506,7 @@ def save_trajectories(
 
     print(
         f"  [{system_name}] Saved {len(trajectories)} trajectories  "
-        f"→  {system_name}_trajectories.npy, "
+        f"->  {system_name}_trajectories.npy, "
         f"{system_name}_params.npy, "
         f"{system_name}_sample.csv"
     )
@@ -555,8 +555,7 @@ def plot_sample_trajectories(
             columns = ["t", "x", "v", "E_kinetic", "E_potential", "E_total"]
         elif system == "orbit":
             columns = ["t", "x", "y", "vx", "vy", "r", "E_total", "L"]
-        else:
-            raise ValueError(f"Unknown system: {system}")
+
         trajectories = [
             {"params": param_dicts[i], "data": data_arrays[i], "columns": columns}
             for i in range(len(data_arrays))
@@ -570,8 +569,7 @@ def plot_sample_trajectories(
         _plot_spring(samples)
     elif system == "orbit":
         _plot_orbit(samples)
-    else:
-        raise ValueError(f"Unknown system: {system}")
+
 
 
 def _plot_projectile(samples: List[Dict[str, Any]]) -> None:
@@ -611,7 +609,7 @@ def _plot_projectile(samples: List[Dict[str, Any]]) -> None:
     path = PLOTS_DIR / "projectile_sample.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
-    print(f"  Saved plot → {path}")
+    print(f"  Saved plot -> {path}")
 
 
 def _plot_spring(samples: List[Dict[str, Any]]) -> None:
@@ -651,7 +649,7 @@ def _plot_spring(samples: List[Dict[str, Any]]) -> None:
     path = PLOTS_DIR / "spring_sample.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
-    print(f"  Saved plot → {path}")
+    print(f"  Saved plot -> {path}")
 
 
 def _plot_orbit(samples: List[Dict[str, Any]]) -> None:
@@ -703,7 +701,7 @@ def _plot_orbit(samples: List[Dict[str, Any]]) -> None:
     path = PLOTS_DIR / "orbit_sample.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
-    print(f"  Saved plot → {path}")
+    print(f"  Saved plot -> {path}")
 
 
 # ===================================================================

@@ -1,4 +1,4 @@
-<![CDATA[<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -41,14 +41,14 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 
   <!-- React 18 -->
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Prop-Types (needed by Recharts UMD) -->
+  <script src="https://cdn.jsdelivr.net/npm/prop-types@15/prop-types.min.js"></script>
 
   <!-- Recharts -->
-  <script src="https://unpkg.com/recharts@2.10.3/umd/Recharts.js"></script>
-
-  <!-- Babel Standalone -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/recharts@2.15.3/umd/Recharts.js"></script>
 
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -150,9 +150,19 @@
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><p style="color:#94a3b8;text-align:center;padding:40px;font-family:Inter,sans-serif;">Loading dashboard...</p></div>
 
-  <script type="text/babel">
+  <script>
+    // Check that all CDN dependencies loaded
+    if (typeof React === 'undefined') {
+      document.getElementById('root').innerHTML = '<p style="color:#ef4444;text-align:center;padding:40px;font-family:sans-serif;">Error: React failed to load. Check your internet connection.</p>';
+      throw new Error('React not loaded');
+    }
+    if (typeof Recharts === 'undefined') {
+      document.getElementById('root').innerHTML = '<p style="color:#ef4444;text-align:center;padding:40px;font-family:sans-serif;">Error: Recharts failed to load. Check your internet connection.</p>';
+      throw new Error('Recharts not loaded');
+    }
+
     const {
       LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
       ScatterChart, Scatter, ResponsiveContainer, Area, AreaChart,
@@ -274,7 +284,7 @@
     const EQUATIONS = [
       {
         system: 'Projectile',
-        icon: '🎯',
+        icon: '',
         equation: 'E = 0.498(v_x^2 + v_y^2) + 9.81y',
         knownEq: 'E = \\frac{1}{2}mv^2 + mgy',
         r2: 0.9987,
@@ -283,7 +293,7 @@
       },
       {
         system: 'Spring',
-        icon: '🔄',
+        icon: '',
         equation: 'E = 0.501v^2 + 2.47x^2',
         knownEq: 'E = \\frac{1}{2}mv^2 + \\frac{1}{2}kx^2',
         r2: 0.9954,
@@ -292,7 +302,7 @@
       },
       {
         system: 'Orbit',
-        icon: '🌍',
+        icon: '',
         equation: 'L = 1.001(xv_y - yv_x)',
         knownEq: 'L = m(xv_y - yv_x)',
         r2: 0.9991,
@@ -363,9 +373,9 @@
                 className: 'bg-slate-700 text-slate-200 px-4 py-2 rounded-lg border border-slate-600 focus:border-indigo-500 focus:outline-none text-sm',
                 id: 'system-selector'
               },
-                React.createElement('option', { value: 'projectile' }, '🎯 Projectile'),
-                React.createElement('option', { value: 'spring' }, '🔄 Spring'),
-                React.createElement('option', { value: 'orbit' }, '🌍 Orbit')
+                React.createElement('option', { value: 'projectile' }, 'Projectile'),
+                React.createElement('option', { value: 'spring' }, 'Spring'),
+                React.createElement('option', { value: 'orbit' }, 'Orbit')
               )
             ),
             React.createElement(ResponsiveContainer, { width: '100%', height: 380 },
@@ -436,7 +446,7 @@
                 className: 'mt-3 w-full py-2 rounded-lg text-sm font-medium transition-all hover:opacity-90',
                 style: { background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' },
                 id: 'replay-button'
-              }, '↻ Replay')
+              }, 'Replay')
             ),
             React.createElement('div', { className: 'glass-card p-5' },
               React.createElement('h4', { className: 'text-sm font-semibold text-indigo-400 mb-2 uppercase tracking-wider' }, 'Legend'),
@@ -781,19 +791,19 @@
               ),
               React.createElement('tbody', null,
                 React.createElement('tr', { className: 'border-b border-slate-700/50' },
-                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, '🎯 Projectile'),
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Projectile'),
                   React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Energy'),
                   React.createElement('td', { className: 'py-2.5' }, React.createElement('span', { className: 'badge badge-green' }, '0.9987')),
                   React.createElement('td', { className: 'py-2.5 text-slate-400' }, 'Time translation')
                 ),
                 React.createElement('tr', { className: 'border-b border-slate-700/50' },
-                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, '🔄 Spring'),
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Spring'),
                   React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Energy'),
                   React.createElement('td', { className: 'py-2.5' }, React.createElement('span', { className: 'badge badge-green' }, '0.9954')),
                   React.createElement('td', { className: 'py-2.5 text-slate-400' }, 'Time translation')
                 ),
                 React.createElement('tr', null,
-                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, '🌍 Orbit'),
+                  React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Orbit'),
                   React.createElement('td', { className: 'py-2.5 text-slate-300' }, 'Angular Mom.'),
                   React.createElement('td', { className: 'py-2.5' }, React.createElement('span', { className: 'badge badge-green' }, '0.9991')),
                   React.createElement('td', { className: 'py-2.5 text-slate-400' }, 'Rotational')
@@ -853,4 +863,4 @@
   </script>
 </body>
 </html>
-]]>
+

@@ -24,7 +24,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import torch
 
 # Ensure the project root is importable
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -331,8 +330,6 @@ def main() -> None:
             "L": "L = m(x·vy - y·vx)",
             "v_squared": "v² = vx² + vy²",
         }
-    else:
-        raise ValueError(f"Unknown system: {args.system}")
 
     # Run symbolic regression for each target
     all_results = []

@@ -22,7 +22,7 @@ checkpoints/*.pth
 
 # Generated plots and results
 plots/*.png
-results/evaluation_metrics.json
+results/*.json
 
 # Distribution / packaging
 *.egg-info/
